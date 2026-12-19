@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #08140d; color: #fff; font-family: "Noto Sans JP", "Yu Gothic", sans-serif; }
+  #app { display: flex; flex-direction: column; gap: 10px; height: 720px; box-sizing: border-box; padding: 18px 28px; }
+  #app > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+  .head { display: flex; justify-content: space-between; align-items: center; height: 122px; line-height: 1.1; }
+  .race { font-size: 104px; font-weight: 900; }
+  .time { font-size: 112px; font-weight: 900; color: #ffd76a; }
+  .kind { font-size: 56px; font-weight: 900; color: #08140d; background: #ffd76a; border-radius: 14px; padding: 8px 26px; }
+  .name { font-size: 50px; font-weight: 700; height: 66px; line-height: 66px; color: #cfe3d5; }
+  .left { font-size: 58px; font-weight: 900; height: 84px; line-height: 84px; text-align: center; border-radius: 14px; background: #1b4a2e; }
+  .left.soon { background: #ffd76a; color: #1d1600; }
+  .left.shut { background: #a83a3a; }
+  .line { display: flex; align-items: center; gap: 24px; background: #11251a; border-radius: 14px; padding: 0 24px; box-sizing: border-box; }
+  .fav { height: 84px; font-size: 56px; font-weight: 800; }
+  .pay { height: 112px; font-size: 70px; font-weight: 900; }
+  .num { min-width: 80px; text-align: center; color: #ffd76a; }
+  .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .lab { min-width: 160px; font-size: 52px; color: #cfe3d5; }
+  .yen { color: #ffd76a; }
+  .foot { margin-top: auto; font-size: 42px; font-weight: 700; height: 58px; line-height: 58px; color: #cfe3d5; }
+  .foot b { color: #ffd76a; }
+  .empty { margin: auto; font-size: 64px; font-weight: 800; text-align: center; line-height: 1.5; color: #9fc4aa; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="locales.js"></script>
+<script>
+  const mode = new URLSearchParams(location.search).get('mode') === 'result' ? 'result' : 'next';
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const yen = (n) => Math.floor(n || 0).toLocaleString('ja-JP');
+  const hm = (ts) => { const d = new Date(ts * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const id = (r) => `${esc(r.venue)}${r.no}R`;
+  let data = null, last = '';
+
+  function next(t) {
+    const up = (data.upcoming || []).filter((r) => r.post > t);
+    const r = up[0];
+    if (!r) return `<div class="empty">${T('発売中のレースはありません')}</div>`;
+    const left = r.post - (data.closeBefore || 60) - t;
+    const min = Math.ceil(left / 60);
+    const state = left <= 0 ? ['shut', T('締切')] : left <= 180 ? ['soon', `${T('まもなく締切（あと')}${min}${T('分）')}`]
+      : ['', min >= 60 ? `${T('締切まで ')}${Math.floor(min / 60)}${T('時間')}${min % 60}${T('分')}` : `${T('締切まで ')}${min}${T('分')}`];
+    const fav = (r.fav || []).slice(0, 3).map((f) => `<div class="line fav"><span class="num">${f.num}</span><span class="grow">${esc(f.name)}</span><span class="yen">${f.odds ? Number(f.odds).toFixed(1) + T('倍') : ''}</span></div>`).join('');
+    const after = up.slice(1, 4).map((x) => `${id(x)} <b>${hm(x.post)}</b>`).join('　');
+    return `<div class="head"><span class="race">${id(r)}</span><span class="time">${hm(r.post)}</span></div>
+      <div class="name">${esc(r.name)}</div><div class="left ${state[0]}">${state[1]}</div>${fav}
+      <div class="foot">${after ? T('このあと　') + after : ''}</div>`;
+  }
+
+  function result(t) {
+    const wait = (data.upcoming || []).filter((r) => r.post <= t).concat(data.waiting || []).sort((a, b) => b.post - a.post).slice(0, 3);
+    const foot = `<div class="foot">${wait.length ? `${T('結果待ち　')}<b>` + wait.map(id).join('　') + '</b>' : ''}</div>`;
+    const r = (data.results || [])[0];
+    if (!r) return `<div class="empty">${T('確定したレースはまだありません')}</div>${foot}`;
+    const pay = (lab, p) => `<div class="line pay"><span class="lab">${lab}</span><span class="grow">${p ? esc(p.combo) : '-'}</span><span class="yen">${p ? money(p.yen) : ''}</span></div>`;
+    return `<div class="head"><span class="race">${id(r)}</span><span class="kind">${T('結果')}</span></div>
+      <div class="name">${esc(r.name)}</div>${pay(T('単勝'), r.win)}${pay(T('馬連'), r.umaren)}${pay(T('3連単'), r.trifecta)}${foot}`;
+  }
+
+  function draw() {
+    if (!data) return;
+    const html = (mode === 'result' ? result : next)(Date.now() / 1000);
+    if (html !== last) { last = html; document.getElementById('app').innerHTML = html; }
+  }
+  window.addEventListener('message', (e) => {
+    let d = e.data;
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
+    if (d && d.type === 'board') { data = d.data; draw(); }
+  });
+  setInterval(draw, 5000);
+</script>
+</body>
+</html>

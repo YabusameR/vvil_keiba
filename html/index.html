@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vvil_keiba</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="hidden">
+  <header>
+    <div class="title"><span class="logo">🏇</span><span data-t="競馬"></span><span id="money" class="money"></span></div>
+    <button id="close" class="icon">✕</button>
+  </header>
+  <nav id="tabs">
+    <button data-tab="races" class="on" data-t="レース"></button>
+    <button data-tab="mine" data-t="馬券"></button>
+    <button data-tab="results" data-t="結果"></button>
+    <button data-tab="admin" class="admin-only" data-t="管理"></button>
+  </nav>
+  <main id="view"></main>
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="locales.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

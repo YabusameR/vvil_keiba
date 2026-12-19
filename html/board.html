@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #08140d; color: #eef5ef; font-family: "Noto Sans JP", "Yu Gothic", sans-serif; }
+  .wrap { display: grid; grid-template-columns: 1.2fr 1fr; grid-template-rows: auto 1fr auto; gap: 14px 22px; padding: 20px 26px; height: 720px; box-sizing: border-box; }
+  .wrap > div { min-width: 0; }
+  h1 { grid-column: 1 / 3; margin: 0; font-size: 42px; line-height: 1.15; display: flex; justify-content: space-between; align-items: baseline; }
+  h1 small { font-size: 34px; color: #9fc4aa; font-weight: 700; }
+  h2 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; color: #ffd76a; }
+  .row { display: flex; gap: 14px; align-items: center; background: #11251a; border-radius: 12px; padding: 10px 14px; margin-bottom: 9px; line-height: 1.25; }
+  #up .row { height: 94px; box-sizing: border-box; }
+  .no { min-width: 118px; font-size: 34px; font-weight: 800; white-space: nowrap; }
+  .nm { font-size: 30px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fav { font-size: 25px; color: #cfe3d5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tm { font-size: 38px; font-weight: 800; color: #fff; }
+  .tag { font-size: 25px; font-weight: 800; white-space: nowrap; border-radius: 8px; padding: 3px 12px; color: #1d1600; background: #ffd76a; }
+  .tag.shut { color: #fff; background: #a83a3a; }
+  #res .nm { font-size: 26px; }
+  .pay { font-size: 25px; color: #cfe3d5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pay b { color: #ffd76a; }
+  .empty { font-size: 28px; color: #7d9786; padding: 20px; }
+  .foot { grid-column: 1 / 3; font-size: 23px; color: #f0b3b3; background: #2a1414; border-radius: 10px; padding: 7px 16px; white-space: nowrap; overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span>🏇 <span data-t="競馬"></span></span> <small id="clock"></small></h1>
+  <div><h2 data-t="これからのレース"></h2><div id="up"></div></div>
+  <div><h2 data-t="結果"></h2><div id="res"></div></div>
+  <div class="foot" data-t="馬券は窓口かスマホの「競馬」アプリで"></div>
+</div>
+<script src="locales.js"></script>
+<script>
+  document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T(el.dataset.t); });
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const yen = (n) => Math.floor(n || 0).toLocaleString('ja-JP');
+  const hm = (ts) => { const d = new Date(ts * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  let data = null;
+  function draw() {
+    const now = new Date();
+    document.getElementById('clock').textContent = `${now.getMonth() + 1}/${now.getDate()} ${hm(now / 1000)}`;
+    if (!data) return;
+    const t = now / 1000;
+    const all = data.upcoming || [];
+    const up = all.filter((r) => r.post > t).slice(0, 4);
+    // 発走したら「結果待ち」として右側へ移す
+    const wait = all.filter((r) => r.post <= t).concat(data.waiting || []).sort((a, b) => b.post - a.post).slice(0, 2);
+    document.getElementById('up').innerHTML = up.length ? up.map((r) => {
+      const f = (r.fav || [])[0];
+      const shut = r.post - t <= (data.closeBefore || 60);
+      return `<div class="row"><div class="no">${esc(r.venue)}${r.no}R</div>
+      <div style="flex:1;min-width:0"><div class="nm">${esc(r.name)}</div><div class="fav">${f ? `${T('1番人気 ')}${f.num} ${esc(f.name)}` : `${r.runners}${T('頭')}`}</div></div>
+      ${shut ? `<div class="tag shut">${T('締切')}</div>` : `<div class="tm">${hm(r.post)}</div>`}</div>`;
+    }).join('') : `<div class="empty">${T('発売中のレースはありません')}</div>`;
+    const res = (data.results || []).slice(0, wait.length ? 3 : 4);
+    document.getElementById('res').innerHTML = (wait.map((r) => `<div class="row" style="padding:6px 14px"><div class="nm" style="flex:1">${esc(r.venue)}${r.no}R ${esc(r.name)}</div><div class="tag">${T('結果待ち')}</div></div>`).join('')
+      + res.map((r) => `<div class="row" style="display:block;padding:6px 14px"><div class="nm">${esc(r.venue)}${r.no}R ${esc(r.name)}</div>
+      <div class="pay">${T('単勝 ')}<b>${r.win ? esc(r.win.combo) + ' ' + money(r.win.yen) : '-'}</b>${T('　馬連 ')}<b>${r.umaren ? esc(r.umaren.combo) + ' ' + money(r.umaren.yen) : '-'}</b></div>
+      <div class="pay">${T('3連単 ')}<b>${r.trifecta ? esc(r.trifecta.combo) + ' ' + money(r.trifecta.yen) : '-'}</b></div></div>`).join('')) || `<div class="empty">${T('まだありません')}</div>`;
+  }
+  window.addEventListener('message', (e) => {
+    let d = e.data;
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (_) { return; } }
+    if (d && d.type === 'board') { data = d.data; draw(); }
+  });
+  setInterval(draw, 20000);
+  draw();
+</script>
+</body>
+</html>
